@@ -1,0 +1,153 @@
+# Papan Muatan
+
+Aplikasi pencatat pengiriman barang. Setiap pengiriman jadi satu catatan seperti sticky note di papan: judul, hari/tanggal, jenis dan jumlah barang, harga, sopir, dan pemilik. Centang **Terkirim** saat barang sampai (isinya dicoret), tekan **Tandai lunas** saat sudah dibayar (muncul stempel LUNAS).
+
+Setiap akun hanya melihat catatannya sendiri, jadi aplikasi ini bisa dipakai lebih dari satu orang.
+
+## Teknologi dan alasannya
+
+| Bagian | Pilihan | Kenapa |
+|---|---|---|
+| Framework | Next.js 16 (App Router) | Server Component untuk membaca data, Route Handler untuk API, satu proyek |
+| Bahasa | TypeScript | Salah ketik nama kolom ketahuan sebelum program dijalankan |
+| Database | PostgreSQL | Transaksi, index, dan aturan tipe data yang dipaksakan |
+| ORM | Prisma 7 | Migrasi yang terlacak dan tipe otomatis dari skema. Sengaja dikunci di versi 7 (Prisma 8 sudah rilis, tapi caranya berubah lagi) |
+| Validasi | Zod | Satu tempat untuk semua aturan data, dijalankan di server |
+| Login | bcryptjs + sesi di database | Ditulis sendiri, tanpa library auth, supaya cara kerjanya terlihat |
+| Tampilan | Tailwind CSS 4 | Utilitas untuk tata letak, CSS biasa untuk sticky note dan stempel |
+| Tes | Vitest | Menguji aturan validasi dan format tanpa database |
+| CI | GitHub Actions | Lint, cek tipe, tes, dan build di setiap push dan pull request |
+
+## Menjalankan di Ubuntu (WSL)
+
+Semua perintah di bawah diketik di terminal Linux (prompt `farabi@Aliza:~$`), bukan PowerShell.
+
+### 1. Node.js lewat nvm
+
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
+source ~/.bashrc
+nvm install        # membaca versi dari file .nvmrc (Node 24)
+node -v
+```
+
+Kalau Node 22 atau lebih baru sudah terpasang, langkah ini boleh dilewati.
+
+### 2. PostgreSQL
+
+```bash
+sudo apt update
+sudo apt install -y postgresql
+sudo service postgresql start
+```
+
+Buat user dan database khusus aplikasi ini. Ganti `ganti_password_ini` dengan password Anda sendiri:
+
+```bash
+sudo -u postgres psql -c "CREATE USER muatan WITH PASSWORD 'ganti_password_ini' CREATEDB;"
+sudo -u postgres psql -c "CREATE DATABASE web_data_muatan OWNER muatan;"
+```
+
+`CREATEDB` dibutuhkan karena `prisma migrate dev` membuat database bayangan sementara untuk memeriksa migrasi.
+
+### 3. Pasang dan siapkan proyek
+
+```bash
+cd ~/projects/web_data_muatan
+cp .env.example .env
+nano .env                 # samakan password dengan langkah 2
+npm install               # sekaligus menjalankan prisma generate
+npx prisma migrate dev --name init
+```
+
+Perintah terakhir membuat folder `prisma/migrations/`. Buka file `migration.sql` di dalamnya dan baca: itulah SQL asli yang membuat tabel `User`, `Session`, dan `Shipment`. Folder ini **masuk Git**.
+
+Opsional, isi data contoh:
+
+```bash
+npm run db:seed           # akun demo@papanmuatan.test / demo12345
+```
+
+### 4. Jalankan
+
+```bash
+npm run dev
+```
+
+Buka `http://localhost:3000` dari browser Windows. Karena WSL memakai mirrored mode, `localhost` di Windows dan Linux menunjuk ke tempat yang sama.
+
+## Perintah yang tersedia
+
+| Perintah | Fungsi |
+|---|---|
+| `npm run dev` | Server pengembangan dengan hot reload |
+| `npm run build` lalu `npm start` | Versi produksi |
+| `npm run lint` | Periksa gaya dan kesalahan umum kode |
+| `npm run typecheck` | Periksa tipe TypeScript |
+| `npm test` | Jalankan tes unit |
+| `npm run db:migrate` | Buat dan terapkan migrasi baru setelah mengubah `schema.prisma` |
+| `npm run db:deploy` | Terapkan migrasi yang sudah ada (dipakai di server produksi) |
+| `npm run db:seed` | Isi data contoh |
+| `npm run db:studio` | Buka Prisma Studio untuk melihat isi tabel |
+
+## Peta folder
+
+```
+prisma/
+  schema.prisma          bentuk data (resep tabel)
+  seed.ts                data contoh
+prisma.config.ts         alamat database untuk Prisma CLI
+src/
+  app/
+    page.tsx             papan utama (Server Component, membaca dari database)
+    masuk/  daftar/      halaman login dan pendaftaran
+    api/
+      auth/              POST register, login, logout
+      shipments/         GET daftar, POST buat baru
+      shipments/[id]/    PATCH ubah atau ganti status, DELETE hapus
+  components/            komponen yang berjalan di browser ("use client")
+  lib/
+    auth.ts              hash sandi, sesi, getCurrentUser
+    validation.ts        aturan Zod untuk semua input
+    http.ts              baca JSON + validasi di Route Handler
+    api-client.ts        fetch dari browser + penanganan error
+    format.ts            format rupiah dan tanggal
+    shipments.ts         bentuk data yang dikirim ke browser
+    prisma.ts            koneksi database (satu instance)
+  generated/prisma/      hasil prisma generate, tidak masuk Git
+```
+
+## Cara satu klik "Tandai lunas" berjalan
+
+1. Browser mengirim `PATCH /api/shipments/<id>` dengan body `{"paid": true}` dan cookie `sid`.
+2. `getCurrentUser()` meng-hash isi cookie, mencarinya di tabel `Session`, dan menemukan user.
+3. `parseJson()` menolak body yang bukan JSON (415) atau tidak lolos aturan Zod (400).
+4. `updateMany({ where: { id, userId } })` hanya mengubah catatan milik user itu. Catatan orang lain dianggap tidak ada (404).
+5. Server mengisi `paidAt` dengan waktu sekarang dan mengembalikan catatan terbaru.
+6. `Board` mengganti satu catatan itu di state-nya. Ringkasan dan filter ikut berubah karena semuanya diturunkan dari satu array yang sama.
+
+Buka DevTools, tab Network, lalu klik tombolnya. Semua langkah di atas terlihat sebagai satu request.
+
+## Catatan keamanan
+
+- Password disimpan sebagai hash bcrypt, tidak pernah apa adanya.
+- Database hanya menyimpan hash dari token sesi. Kalau isi tabel `Session` bocor, isinya tidak bisa dipakai untuk masuk.
+- Cookie `httpOnly` (tidak bisa dibaca JavaScript), `SameSite=Lax`, dan `Secure` saat produksi.
+- API hanya menerima `application/json`, lapisan tambahan terhadap CSRF.
+- `userId` selalu diambil dari sesi, tidak pernah dari body request.
+- Login yang salah memberi pesan dan waktu respons yang sama untuk email salah maupun sandi salah.
+
+## Kalau ada masalah
+
+| Gejala | Penyebab dan solusi |
+|---|---|
+| `P1001: Can't reach database server` | Postgres belum menyala: `sudo service postgresql start` |
+| `P1000: Authentication failed` | Password di `.env` tidak sama dengan langkah 2 |
+| `npm install` melaporkan 4 high severity vulnerabilities | Ada di Prisma CLI (alat pengembangan, bukan kode yang berjalan di aplikasi). Jangan jalankan `npm audit fix --force`, karena itu menaikkan Prisma ke versi 8 yang mengubah konfigurasi |
+| Port 3000 sudah dipakai | Dengan mirrored mode, Linux dan Windows berbagi port. Matikan server lain, atau `npm run dev -- -p 3001` |
+
+## Rencana berikutnya
+
+- Batasi percobaan login (rate limiting)
+- Deploy ke server sendiri (Fase 1 roadmap: Docker, nginx, HTTPS)
+- Template catatan yang bisa dirancang sendiri oleh pengguna lain. Ditunda dengan sengaja sampai versi tetap ini dipakai sungguhan dan keluhannya jelas.
