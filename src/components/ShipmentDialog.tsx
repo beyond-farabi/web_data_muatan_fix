@@ -110,7 +110,6 @@ export function ShipmentDialog({ shipment, onClose, onSaved }: Props) {
               className="field"
               value={values.title}
               onChange={(e) => update("title", e.target.value)}
-              placeholder="Kirim ke Praya"
               aria-invalid={errors.title ? true : undefined}
               autoFocus
             />
@@ -129,7 +128,6 @@ export function ShipmentDialog({ shipment, onClose, onSaved }: Props) {
               className="field"
               value={values.itemName}
               onChange={(e) => update("itemName", e.target.value)}
-              placeholder="Semen 50 kg"
               aria-invalid={errors.itemName ? true : undefined}
             />
           </Field>
@@ -141,7 +139,6 @@ export function ShipmentDialog({ shipment, onClose, onSaved }: Props) {
               className="field tabular"
               value={values.quantity}
               onChange={(e) => update("quantity", e.target.value)}
-              placeholder="40"
               aria-invalid={errors.quantity ? true : undefined}
             />
           </Field>
@@ -153,7 +150,6 @@ export function ShipmentDialog({ shipment, onClose, onSaved }: Props) {
               className="field tabular"
               value={values.pricePerUnit}
               onChange={(e) => update("pricePerUnit", e.target.value)}
-              placeholder="55000"
               aria-invalid={errors.pricePerUnit ? true : undefined}
             />
           </Field>
@@ -162,7 +158,6 @@ export function ShipmentDialog({ shipment, onClose, onSaved }: Props) {
               className="field"
               value={values.driver}
               onChange={(e) => update("driver", e.target.value)}
-              placeholder="Pak Hendra"
               aria-invalid={errors.driver ? true : undefined}
             />
           </Field>
@@ -171,7 +166,6 @@ export function ShipmentDialog({ shipment, onClose, onSaved }: Props) {
               className="field"
               value={values.owner}
               onChange={(e) => update("owner", e.target.value)}
-              placeholder="Toko Amin"
               aria-invalid={errors.owner ? true : undefined}
             />
           </Field>

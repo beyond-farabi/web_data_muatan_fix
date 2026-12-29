@@ -7,6 +7,8 @@ import { formatRupiah } from "@/lib/format";
 import { totalOf, type ShipmentDTO } from "@/lib/shipments";
 import { ShipmentNote } from "./ShipmentNote";
 import { ShipmentDialog } from "./ShipmentDialog";
+import { DisplaySettings } from "./DisplaySettings";
+import type { Preferences } from "@/lib/preferences";
 
 type Filter = "all" | "pending" | "unpaid" | "done";
 
@@ -28,9 +30,9 @@ function sortByDate(list: ShipmentDTO[]) {
   return [...list].sort((a, b) => b.shipmentDate.localeCompare(a.shipmentDate));
 }
 
-type Props = { userName: string; initialShipments: ShipmentDTO[] };
+type Props = { userName: string; initialShipments: ShipmentDTO[]; preferences: Preferences };
 
-export function Board({ userName, initialShipments }: Props) {
+export function Board({ userName, initialShipments, preferences }: Props) {
   const router = useRouter();
 
   // Satu sumber kebenaran untuk seluruh papan. Filter, pencarian, dan ringkasan
@@ -81,8 +83,9 @@ export function Board({ userName, initialShipments }: Props) {
     <div className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
         <p className="font-display text-xl font-semibold">Papan Muatan</p>
-        <div className="flex items-center gap-3 text-sm">
-          <span className="text-muted">{userName}</span>
+        <div className="flex items-center gap-2 text-sm">
+          <span className="mr-1 text-muted">{userName}</span>
+          <DisplaySettings initial={preferences} />
           <button onClick={logout} className="rounded-md px-2 py-1 font-medium hover:bg-surface">
             Keluar
           </button>
@@ -147,7 +150,7 @@ export function Board({ userName, initialShipments }: Props) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari judul, barang, sopir, pemilik"
+            placeholder="Cari judul, barang, sopir…"
             aria-label="Cari catatan"
             className="field max-w-xs flex-1"
           />
@@ -159,7 +162,7 @@ export function Board({ userName, initialShipments }: Props) {
       ) : visible.length === 0 ? (
         <p className="mt-16 text-center text-muted">Tidak ada catatan yang cocok dengan saringan ini.</p>
       ) : (
-        <ul className="mt-10 grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-10 grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.5rem),1fr))] gap-x-6 gap-y-9">
           {visible.map((s) => (
             <li key={s.id}>
               <ShipmentNote
