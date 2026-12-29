@@ -4,6 +4,8 @@ Aplikasi pencatat pengiriman barang. Setiap pengiriman jadi satu catatan seperti
 
 Setiap akun hanya melihat catatannya sendiri, jadi aplikasi ini bisa dipakai lebih dari satu orang.
 
+Menu **Tampilan** di pojok kanan atas mengatur ukuran huruf (Kecil, Sedang, Besar, Super besar) dan tema (Otomatis, Terang, Gelap). Pilihannya disimpan di cookie perangkat, jadi server sudah merender halaman dengan ukuran yang benar sejak awal.
+
 ## Teknologi dan alasannya
 
 | Bagian | Pilihan | Kenapa |
@@ -137,6 +139,42 @@ Buka DevTools, tab Network, lalu klik tombolnya. Semua langkah di atas terlihat 
 - `userId` selalu diambil dari sesi, tidak pernah dari body request.
 - Login yang salah memberi pesan dan waktu respons yang sama untuk email salah maupun sandi salah.
 
+## Deploy gratis: Vercel + Neon
+
+Vercel menjalankan aplikasinya, Neon menyimpan database PostgreSQL-nya. Keduanya punya paket gratis.
+
+Catatan penting: paket gratis Vercel (Hobby) hanya untuk pemakaian pribadi atau non-komersial. Untuk mencoba dan dipakai keluarga sendiri, mulai di sini. Begitu aplikasinya dijual, pindah ke paket berbayar atau server sendiri.
+
+### 1. Database di Neon
+
+1. Daftar di neon.com, buat project baru, pilih region **Singapore** (paling dekat dengan Indonesia).
+2. Di halaman project, klik **Connect**. Salin dua alamat:
+   - versi **pooled** (nama host mengandung `-pooler`) untuk `DATABASE_URL`
+   - versi **direct** (tanpa `-pooler`) untuk `DIRECT_URL`
+
+### 2. Buat tabel di database produksi
+
+Dari laptop, jalankan migrasi yang sudah ada ke Neon. Awali perintah dengan **spasi** supaya password tidak tersimpan di riwayat terminal:
+
+```bash
+ DIRECT_URL='alamat-direct-dari-neon' npm run db:deploy
+```
+
+`migrate deploy` hanya menjalankan migrasi yang sudah ada di folder `prisma/migrations`. Ia tidak pernah membuat migrasi baru, jadi aman untuk produksi.
+
+### 3. Aplikasi di Vercel
+
+1. Daftar di vercel.com dengan akun GitHub.
+2. **Add New → Project**, pilih repository ini.
+3. Di **Environment Variables**, tambahkan `DATABASE_URL` berisi alamat pooled dari Neon.
+4. Klik **Deploy**.
+
+Setiap `git push` ke `main` akan men-deploy ulang otomatis. Setiap pull request mendapat alamat pratinjau sendiri.
+
+### Kalau skema database berubah
+
+Urutannya selalu: buat migrasi di laptop (`npm run db:migrate`), commit, terapkan ke Neon (`db:deploy` seperti langkah 2), baru push. Kalau kode baru sampai di Vercel sebelum tabelnya diperbarui, aplikasi akan error karena mencari kolom yang belum ada.
+
 ## Kalau ada masalah
 
 | Gejala | Penyebab dan solusi |
@@ -149,5 +187,5 @@ Buka DevTools, tab Network, lalu klik tombolnya. Semua langkah di atas terlihat 
 ## Rencana berikutnya
 
 - Batasi percobaan login (rate limiting)
-- Deploy ke server sendiri (Fase 1 roadmap: Docker, nginx, HTTPS)
+- Pindah ke server sendiri saat aplikasi mulai dijual (Fase 1 roadmap: Docker, nginx, HTTPS)
 - Template catatan yang bisa dirancang sendiri oleh pengguna lain. Ditunda dengan sengaja sampai versi tetap ini dipakai sungguhan dan keluhannya jelas.

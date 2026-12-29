@@ -8,8 +8,11 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    // Dibaca dari .env. Saat CI (tanpa database) cukup diisi nilai palsu,
-    // karena `prisma generate` tidak menghubungi database.
-    url: process.env.DATABASE_URL ?? "",
+    // Prisma CLI (migrate, studio) memakai koneksi LANGSUNG ke database.
+    // Di Neon, DATABASE_URL untuk aplikasi biasanya lewat pooler (banyak koneksi
+    // pendek dari serverless), sedangkan migrasi butuh koneksi langsung: DIRECT_URL.
+    // Di laptop cukup DATABASE_URL saja.
+    // Saat CI (tanpa database) cukup nilai palsu, karena `prisma generate` tidak menghubungi database.
+    url: process.env.DIRECT_URL ?? process.env.DATABASE_URL ?? "",
   },
 });
