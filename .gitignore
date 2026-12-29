@@ -45,3 +45,6 @@ next-env.d.ts
 
 # hasil prisma generate (masakan, bukan resep)
 /src/generated
+
+# instruksi untuk asisten AI, dibuat otomatis oleh Next.js
+AGENTS.md
