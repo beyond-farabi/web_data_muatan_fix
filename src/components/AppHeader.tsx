@@ -23,7 +23,7 @@ export function AppHeader({ userName, preferences }: { userName: string; prefere
   }
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b-2 border-line pb-4">
+    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b-1.3 border-line pb-4">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <Link href="/" className="font-display text-xl font-semibold">
           Papan Muatan
