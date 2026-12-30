@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { usePopover } from "./usePopover";
 import {
   htmlAttributes,
   TEXT_COOKIE,
@@ -27,25 +28,7 @@ function applyToDocument(prefs: Preferences) {
 
 export function DisplaySettings({ initial }: { initial: Preferences }) {
   const [prefs, setPrefs] = useState(initial);
-  const [open, setOpen] = useState(false);
-  const wrapperRef = useRef<HTMLDivElement>(null);
-
-  // Tutup panel saat klik di luar atau menekan Esc
-  useEffect(() => {
-    if (!open) return;
-    function onPointer(event: PointerEvent) {
-      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const { open, setOpen, ref: wrapperRef } = usePopover();
 
   function update(next: Partial<Preferences>) {
     const merged = { ...prefs, ...next };

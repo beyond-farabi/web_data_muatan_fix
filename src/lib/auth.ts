@@ -14,7 +14,25 @@ export const SESSION_COOKIE = "sid";
 const SESSION_DAYS = 30;
 const BCRYPT_ROUNDS = 12;
 
-export type CurrentUser = { id: string; name: string; email: string };
+const userFields = {
+  id: true,
+  name: true,
+  email: true,
+  businessName: true,
+  businessPhone: true,
+  businessAddress: true,
+  reminderTemplate: true,
+} as const;
+
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string;
+  businessName: string | null;
+  businessPhone: string | null;
+  businessAddress: string | null;
+  reminderTemplate: string | null;
+};
 
 export function hashPassword(password: string) {
   return bcrypt.hash(password, BCRYPT_ROUNDS);
@@ -71,9 +89,28 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   const session = await prisma.session.findUnique({
     where: { id: hashToken(token) },
-    include: { user: { select: { id: true, name: true, email: true } } },
+    include: { user: { select: userFields } },
   });
 
   if (!session || session.expiresAt < new Date()) return null;
   return session.user;
 });
+
+// Setelah sandi diganti, perangkat lain yang masih login dikeluarkan.
+// Kalau sandi diganti karena dicuri, sesi milik pencurinya ikut mati.
+export async function revokeOtherSessions(userId: string) {
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value;
+  const keep = token ? hashToken(token) : "";
+  await prisma.session.deleteMany({ where: { userId, NOT: { id: keep } } });
+}
+
+export async function checkPassword(userId: string, password: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
+  return user ? bcrypt.compare(password, user.passwordHash) : false;
+}
+
+// Nama yang tampil di kepala dokumen dan di akhir pesan WhatsApp.
+export function displayBusinessName(user: Pick<CurrentUser, "businessName" | "name">) {
+  return user.businessName ?? user.name;
+}

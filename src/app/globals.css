@@ -144,6 +144,11 @@ body {
   transform: rotate(0deg);
 }
 
+/* selotip berwarna merah muda untuk catatan yang lewat jatuh tempo */
+.note[data-overdue="true"]::before {
+  background: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+
 .note[data-delivered="true"] {
   background: var(--note-done);
 }
@@ -158,15 +163,25 @@ body {
 .stamp {
   font-family: var(--font-display);
   color: var(--stamp);
-  border: 2px solid currentColor;
-  border-radius: 6px;
-  padding: 2px 10px 1px;
-  letter-spacing: 0.12em;
-  font-weight: 700;
-  rotate: -7deg;
+  font-size: 1.35rem;
+  line-height: 1;
+  border: 2.5px solid currentColor;
+  border-radius: 8px;
+  /* garis dalam tipis seperti stempel karet sungguhan */
+  outline: 1px solid currentColor;
+  outline-offset: -5px;
+  padding: 0.35em 0.6em 0.3em;
+  letter-spacing: 0.14em;
+  font-weight: 800;
+  rotate: -8deg;
   opacity: 0.88;
   mix-blend-mode: var(--stamp-blend, multiply);
   animation: stamp-in 220ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.stamp:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 @keyframes stamp-in {

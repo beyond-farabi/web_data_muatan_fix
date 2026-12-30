@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { sendJson } from "@/lib/api-client";
 import { formatRupiah, toDateInputValue, todayInputValue } from "@/lib/format";
+import { formatPhone } from "@/lib/phone";
 import type { ShipmentDTO } from "@/lib/shipments";
 import type { FieldErrors } from "@/lib/validation";
 
@@ -14,6 +15,8 @@ type Values = {
   pricePerUnit: string;
   driver: string;
   owner: string;
+  ownerPhone: string;
+  dueDate: string;
 };
 
 function initialValues(s: ShipmentDTO | null): Values {
@@ -26,6 +29,8 @@ function initialValues(s: ShipmentDTO | null): Values {
       pricePerUnit: "",
       driver: "",
       owner: "",
+      ownerPhone: "",
+      dueDate: "",
     };
   }
   return {
@@ -36,6 +41,8 @@ function initialValues(s: ShipmentDTO | null): Values {
     pricePerUnit: String(s.pricePerUnit),
     driver: s.driver,
     owner: s.owner,
+    ownerPhone: s.ownerPhone ? formatPhone(s.ownerPhone) : "",
+    dueDate: s.dueDate ? toDateInputValue(s.dueDate) : "",
   };
 }
 
@@ -167,6 +174,25 @@ export function ShipmentDialog({ shipment, onClose, onSaved }: Props) {
               value={values.owner}
               onChange={(e) => update("owner", e.target.value)}
               aria-invalid={errors.owner ? true : undefined}
+            />
+          </Field>
+          <Field label="WhatsApp pemilik (opsional)" error={errors.ownerPhone}>
+            <input
+              type="tel"
+              inputMode="tel"
+              className="field tabular"
+              value={values.ownerPhone}
+              onChange={(e) => update("ownerPhone", e.target.value)}
+              aria-invalid={errors.ownerPhone ? true : undefined}
+            />
+          </Field>
+          <Field label="Jatuh tempo (opsional)" error={errors.dueDate}>
+            <input
+              type="date"
+              className="field"
+              value={values.dueDate}
+              onChange={(e) => update("dueDate", e.target.value)}
+              aria-invalid={errors.dueDate ? true : undefined}
             />
           </Field>
         </div>

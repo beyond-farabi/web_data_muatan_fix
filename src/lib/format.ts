@@ -28,8 +28,21 @@ const shortDate = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
+const plainDate = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 export function formatShipmentDate(iso: string): string {
   return longDate.format(new Date(iso));
+}
+
+// "28 Desember 2026". Untuk tanggal kalender (pengiriman, jatuh tempo, pembayaran)
+// di pesan WhatsApp dan dokumen, tanpa nama hari.
+export function formatPlainDate(iso: string): string {
+  return plainDate.format(new Date(iso));
 }
 
 // Untuk waktu kejadian (kapan lunas, kapan terkirim) yang dicatat dengan jam asli.

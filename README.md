@@ -1,10 +1,18 @@
 # Papan Muatan
 
-Aplikasi pencatat pengiriman barang. Setiap pengiriman jadi satu catatan seperti sticky note di papan: judul, hari/tanggal, jenis dan jumlah barang, harga, sopir, dan pemilik. Centang **Terkirim** saat barang sampai (isinya dicoret), tekan **Tandai lunas** saat sudah dibayar (muncul stempel LUNAS).
+Aplikasi pencatat pengiriman barang. Setiap pengiriman jadi satu catatan seperti sticky note di papan: judul, hari/tanggal, jenis dan jumlah barang, harga, sopir, dan pemilik. Centang **Terkirim** saat barang sampai (isinya dicoret). Setiap uang yang masuk dicatat sebagai pembayaran; begitu jumlahnya mencapai total, muncul stempel LUNAS.
 
 Setiap akun hanya melihat catatannya sendiri, jadi aplikasi ini bisa dipakai lebih dari satu orang.
 
-Menu **Tampilan** di pojok kanan atas mengatur ukuran huruf (Kecil, Sedang, Besar, Super besar) dan tema (Otomatis, Terang, Gelap). Pilihannya disimpan di cookie perangkat, jadi server sudah merender halaman dengan ukuran yang benar sejak awal.
+## Fitur
+
+- **Cicilan dan DP.** Satu catatan bisa dibayar beberapa kali. Sisa tagihan dihitung dari semua pembayaran, tidak disimpan.
+- **Jatuh tempo.** Catatan yang lewat jatuh tempo dan belum lunas ditandai merah, punya saringan sendiri, dan muncul di Rekap.
+- **Pesan WhatsApp.** Tiga template bawaan (pengingat biasa, lewat jatuh tempo, terima kasih) ditambah satu pesan buatan sendiri di Pengaturan. Pesan selalu bisa diubah sebelum dikirim, dan dikirim lewat WhatsApp di HP sendiri (`wa.me`).
+- **Dokumen PDF.** Nota tagihan, kwitansi (lengkap dengan terbilang), dan surat jalan. Surat jalan sengaja tanpa harga, karena dipegang sopir dan penerima. Di HP, dokumen langsung bisa dibagikan ke WhatsApp; di laptop, diunduh.
+- **Rekap piutang** per pemilik dan per bulan, bisa diunduh sebagai Excel.
+- **Pengaturan:** profil usaha (tampil di kepala dokumen), pesan pengingat, ganti sandi, dan unduh semua data (Excel atau JSON).
+- **Tampilan:** ukuran huruf (Kecil, Sedang, Besar, Super besar) dan tema (Otomatis, Terang, Gelap), disimpan di cookie perangkat.
 
 ## Teknologi dan alasannya
 
@@ -17,7 +25,9 @@ Menu **Tampilan** di pojok kanan atas mengatur ukuran huruf (Kecil, Sedang, Besa
 | Validasi | Zod | Satu tempat untuk semua aturan data, dijalankan di server |
 | Login | bcryptjs + sesi di database | Ditulis sendiri, tanpa library auth, supaya cara kerjanya terlihat |
 | Tampilan | Tailwind CSS 4 | Utilitas untuk tata letak, CSS biasa untuk sticky note dan stempel |
-| Tes | Vitest | Menguji aturan validasi dan format tanpa database |
+| Dokumen | pdf-lib | Membuat PDF di server tanpa browser atau layanan luar |
+| Excel | ExcelJS | Menulis file .xlsx dengan format rupiah dan tanggal yang benar |
+| Tes | Vitest | Menguji aturan validasi, hitungan tagihan, terbilang, dan dokumen tanpa database |
 | CI | GitHub Actions | Lint, cek tipe, tes, dan build di setiap push dan pull request |
 
 ## Menjalankan di Ubuntu (WSL)
@@ -106,7 +116,12 @@ src/
     api/
       auth/              POST register, login, logout
       shipments/         GET daftar, POST buat baru
-      shipments/[id]/    PATCH ubah atau ganti status, DELETE hapus
+      shipments/[id]/    PATCH ubah atau tandai terkirim, DELETE hapus
+      .../payments     POST catat pembayaran, DELETE batalkan satu pembayaran
+      .../documents    GET nota, kwitansi, surat-jalan (PDF)
+      export/          GET rekap Excel atau cadangan JSON
+      account/         PATCH profil usaha dan pesan pengingat
+    rekap/  pengaturan/  privasi/   halaman baru
   components/            komponen yang berjalan di browser ("use client")
   lib/
     auth.ts              hash sandi, sesi, getCurrentUser
@@ -119,14 +134,15 @@ src/
   generated/prisma/      hasil prisma generate, tidak masuk Git
 ```
 
-## Cara satu klik "Tandai lunas" berjalan
+## Cara satu pembayaran dicatat
 
-1. Browser mengirim `PATCH /api/shipments/<id>` dengan body `{"paid": true}` dan cookie `sid`.
+1. Browser mengirim `POST /api/shipments/<id>/payments` dengan body `{"amount": "1000000", "paidOn": "2026-12-30"}` dan cookie `sid`.
 2. `getCurrentUser()` meng-hash isi cookie, mencarinya di tabel `Session`, dan menemukan user.
 3. `parseJson()` menolak body yang bukan JSON (415) atau tidak lolos aturan Zod (400).
-4. `updateMany({ where: { id, userId } })` hanya mengubah catatan milik user itu. Catatan orang lain dianggap tidak ada (404).
-5. Server mengisi `paidAt` dengan waktu sekarang dan mengembalikan catatan terbaru.
-6. `Board` mengganti satu catatan itu di state-nya. Ringkasan dan filter ikut berubah karena semuanya diturunkan dari satu array yang sama.
+4. `findFirst({ where: { id, userId } })` hanya menemukan catatan milik user itu. Catatan orang lain dianggap tidak ada (404).
+5. Server menghitung sisa tagihan dari pembayaran yang sudah ada. Kalau jumlah baru melebihi sisa, ditolak (400).
+6. Satu baris baru masuk ke tabel `Payment`, lalu server mengembalikan catatan lengkap dengan semua pembayarannya.
+7. `Board` mengganti satu catatan itu di state-nya. Sisa tagihan, stempel LUNAS, ringkasan, dan filter ikut berubah, karena semuanya diturunkan dari array yang sama.
 
 Buka DevTools, tab Network, lalu klik tombolnya. Semua langkah di atas terlihat sebagai satu request.
 
@@ -138,6 +154,16 @@ Buka DevTools, tab Network, lalu klik tombolnya. Semua langkah di atas terlihat 
 - API hanya menerima `application/json`, lapisan tambahan terhadap CSRF.
 - `userId` selalu diambil dari sesi, tidak pernah dari body request.
 - Login yang salah memberi pesan dan waktu respons yang sama untuk email salah maupun sandi salah.
+
+## Migrasi yang memindahkan data
+
+Folder `prisma/migrations/20261229170000_pembayaran_dan_jatuh_tempo/` berisi migrasi yang **ditulis tangan**. Dulu status lunas disimpan di kolom `paidAt`. Sekarang lunas dihitung dari tabel `Payment`. Kalau kolom itu langsung dihapus, informasi catatan mana yang sudah lunas ikut hilang. Jadi migrasinya:
+
+1. membuat tabel `Payment` dan kolom baru,
+2. menyalin setiap catatan yang lunas menjadi satu pembayaran penuh,
+3. baru menghapus kolom `paidAt`.
+
+Buka file `migration.sql`-nya dan baca. Inilah jenis migrasi yang paling sering membuat data produksi rusak kalau dikerjakan terburu-buru.
 
 ## Deploy gratis: Vercel + Neon
 
@@ -174,6 +200,23 @@ Setiap `git push` ke `main` akan men-deploy ulang otomatis. Setiap pull request 
 ### Kalau skema database berubah
 
 Urutannya selalu: buat migrasi di laptop (`npm run db:migrate`), commit, terapkan ke Neon (`db:deploy` seperti langkah 2), baru push. Kalau kode baru sampai di Vercel sebelum tabelnya diperbarui, aplikasi akan error karena mencari kolom yang belum ada.
+
+## Cadangan data
+
+Dua lapis, dan keduanya perlu:
+
+1. **Dari aplikasi:** Pengaturan, lalu Unduh cadangan lengkap (JSON). Isinya semua catatan dan pembayaran akun itu. Simpan rutin, misalnya tiap akhir bulan.
+2. **Seluruh database:** dari laptop, dengan `pg_dump`:
+
+   ```bash
+    pg_dump 'alamat-direct-dari-neon' --no-owner -Fc -f cadangan-$(date +%F).dump
+   ```
+
+   (diawali spasi supaya alamat berisi password tidak tersimpan di riwayat). Mengembalikannya ke database kosong: `pg_restore --no-owner -d 'alamat-database' cadangan-....dump`.
+
+Cadangan yang belum pernah dicoba dikembalikan belum bisa dihitung sebagai cadangan. Coba restore sekali ke database lokal untuk memastikan.
+
+Sebelum aplikasi dipakai orang lain, isi `CONTACT_EMAIL` di `src/app/privasi/page.tsx`.
 
 ## Kalau ada masalah
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shipmentInput, shipmentUpdate, toFieldErrors } from "./validation";
+import { paymentInput, shipmentInput, shipmentUpdate, toFieldErrors } from "./validation";
 
 const valid = {
   title: "Kirim ke Praya",
@@ -53,11 +53,44 @@ describe("shipmentInput", () => {
 });
 
 describe("shipmentUpdate", () => {
-  it("boleh hanya mengirim satu saklar status", () => {
-    expect(shipmentUpdate.parse({ paid: true })).toEqual({ paid: true });
+  it("boleh hanya mengirim saklar terkirim", () => {
+    expect(shipmentUpdate.parse({ delivered: true })).toEqual({ delivered: true });
   });
 
   it("tetap memvalidasi kolom yang ikut dikirim", () => {
     expect(shipmentUpdate.safeParse({ quantity: "-1" }).success).toBe(false);
+  });
+
+  it("mengosongkan jatuh tempo dan nomor HP dengan string kosong", () => {
+    expect(shipmentUpdate.parse({ dueDate: "", ownerPhone: "" })).toEqual({ dueDate: null, ownerPhone: null });
+  });
+});
+
+describe("kolom opsional catatan", () => {
+  it("menyeragamkan nomor HP ke format WhatsApp", () => {
+    expect(shipmentInput.parse({ ...valid, ownerPhone: "0812-3456-7890" }).ownerPhone).toBe("6281234567890");
+  });
+
+  it("menolak nomor HP yang terlalu pendek", () => {
+    expect(shipmentInput.safeParse({ ...valid, ownerPhone: "0812" }).success).toBe(false);
+  });
+
+  it("menolak total di atas batas kolom database", () => {
+    const result = shipmentInput.safeParse({ ...valid, quantity: "1000000", pricePerUnit: "5000" });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("paymentInput", () => {
+  it("menerima pembayaran dengan keterangan kosong", () => {
+    expect(paymentInput.parse({ amount: "500000", paidOn: "2026-12-30", note: "" })).toEqual({
+      amount: 500000,
+      paidOn: "2026-12-30",
+      note: null,
+    });
+  });
+
+  it("menolak jumlah nol", () => {
+    expect(paymentInput.safeParse({ amount: "0", paidOn: "2026-12-30" }).success).toBe(false);
   });
 });
