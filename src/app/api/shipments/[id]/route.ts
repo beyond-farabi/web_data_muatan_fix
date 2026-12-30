@@ -4,10 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { notFound, parseJson, unauthorized } from "@/lib/http";
 import { parseDateInput } from "@/lib/format";
-import { toShipmentDTO } from "@/lib/shipments";
-import { shipmentUpdate } from "@/lib/validation";
+import { toShipmentDTO, withPayments } from "@/lib/shipments";
+import { shipmentUpdate, totalWithinLimit } from "@/lib/validation";
 
-// PATCH /api/shipments/:id — ubah isi, tandai terkirim, atau tandai lunas
+// PATCH /api/shipments/:id — ubah isi atau tandai terkirim
 export async function PATCH(request: Request, ctx: RouteContext<"/api/shipments/[id]">) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -15,26 +15,37 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/shipments/
 
   const parsed = await parseJson(request, shipmentUpdate);
   if (!parsed.ok) return parsed.response;
-  const { delivered, paid, shipmentDate, ...fields } = parsed.data;
-
-  const data: Prisma.ShipmentUpdateManyMutationInput = { ...fields };
-  if (shipmentDate !== undefined) data.shipmentDate = parseDateInput(shipmentDate);
-  if (delivered !== undefined) data.deliveredAt = delivered ? new Date() : null;
-  if (paid !== undefined) data.paidAt = paid ? new Date() : null;
+  const { delivered, shipmentDate, dueDate, ...fields } = parsed.data;
 
   // `where` memuat id DAN userId. Catatan milik orang lain dianggap tidak ada,
   // jadi menebak id orang lain tidak membuka apa pun.
-  const result = await prisma.shipment.updateMany({
-    where: { id, userId: user.id },
-    data,
-  });
-  if (result.count === 0) return notFound();
+  const existing = await prisma.shipment.findFirst({ where: { id, userId: user.id } });
+  if (!existing) return notFound();
 
-  const updated = await prisma.shipment.findUniqueOrThrow({ where: { id } });
+  // Batas total diperiksa dengan nilai gabungan: yang dikirim + yang sudah ada.
+  const quantity = fields.quantity ?? existing.quantity;
+  const pricePerUnit = fields.pricePerUnit ?? existing.pricePerUnit;
+  if (!totalWithinLimit(quantity, pricePerUnit)) {
+    return NextResponse.json(
+      { message: "Ada isian yang perlu diperbaiki", errors: { pricePerUnit: "Total tagihan terlalu besar" } },
+      { status: 400 },
+    );
+  }
+
+  const data: Prisma.ShipmentUpdateInput = { ...fields };
+  if (shipmentDate !== undefined) data.shipmentDate = parseDateInput(shipmentDate);
+  if (dueDate !== undefined) data.dueDate = dueDate ? parseDateInput(dueDate) : null;
+  if (delivered !== undefined) data.deliveredAt = delivered ? new Date() : null;
+
+  const updated = await prisma.shipment.update({
+    where: { id: existing.id },
+    data,
+    include: withPayments,
+  });
   return NextResponse.json(toShipmentDTO(updated));
 }
 
-// DELETE /api/shipments/:id
+// DELETE /api/shipments/:id — pembayarannya ikut terhapus (onDelete: Cascade)
 export async function DELETE(_request: Request, ctx: RouteContext<"/api/shipments/[id]">) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();

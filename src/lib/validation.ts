@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizePhone } from "./phone";
 
 // Satu tempat untuk semua aturan data. Dipakai di server (wajib) dan bisa
 // dipakai ulang di mana pun. Validasi di browser hanya untuk kenyamanan;
@@ -26,21 +27,83 @@ const dateString = z
     "Tanggal tidak valid",
   );
 
-export const shipmentInput = z.object({
+// Total tagihan (jumlah x harga) disimpan sebagai INTEGER di tabel Payment,
+// jadi dibatasi di bawah nilai maksimum INTEGER Postgres (2.147.483.647).
+export const MAX_TOTAL = 2_000_000_000;
+
+export function totalWithinLimit(quantity: number, pricePerUnit: number) {
+  return quantity * pricePerUnit <= MAX_TOTAL;
+}
+
+// Teks opsional: string kosong dari form dianggap "tidak diisi" (null).
+const optionalText = (label: string, max: number) =>
+  z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    z.string().trim().max(max, `${label} maksimal ${max} karakter`).nullable(),
+  );
+
+const optionalDate = z.preprocess((v) => (v === "" ? null : v), dateString.nullable());
+
+const optionalPhone = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z
+    .string()
+    .nullable()
+    .transform((value, ctx) => {
+      if (value === null) return null;
+      const normalized = normalizePhone(value);
+      if (!normalized) {
+        ctx.addIssue({ code: "custom", message: "Nomor HP tidak valid, contoh: 0812 3456 7890" });
+        return z.NEVER;
+      }
+      return normalized;
+    }),
+);
+
+const shipmentFields = z.object({
   title: requiredText("Judul"),
   shipmentDate: dateString,
   itemName: requiredText("Jenis barang"),
   quantity: positiveInt("Jumlah", 1_000_000),
-  // Batas di bawah nilai maksimum kolom INTEGER Postgres (2.147.483.647).
   pricePerUnit: positiveInt("Harga", 1_000_000_000),
   driver: requiredText("Sopir", 80),
   owner: requiredText("Pemilik", 80),
+  ownerPhone: optionalPhone.optional(),
+  dueDate: optionalDate.optional(),
 });
 
-// PATCH boleh mengirim sebagian kolom saja, plus dua saklar status.
-export const shipmentUpdate = shipmentInput.partial().extend({
+export const shipmentInput = shipmentFields.superRefine((data, ctx) => {
+  if (!totalWithinLimit(data.quantity, data.pricePerUnit)) {
+    ctx.addIssue({ code: "custom", path: ["pricePerUnit"], message: "Total tagihan terlalu besar" });
+  }
+});
+
+// PATCH boleh mengirim sebagian kolom saja, plus saklar status terkirim.
+// Status lunas tidak lagi disaklar: ia mengikuti jumlah pembayaran.
+export const shipmentUpdate = shipmentFields.partial().extend({
   delivered: z.boolean().optional(),
-  paid: z.boolean().optional(),
+});
+
+export const paymentInput = z.object({
+  amount: positiveInt("Jumlah bayar", MAX_TOTAL),
+  paidOn: dateString,
+  note: optionalText("Catatan", 120).optional(),
+});
+
+export const accountInput = z.object({
+  name: requiredText("Nama", 60),
+  businessName: optionalText("Nama usaha", 80).optional(),
+  businessPhone: optionalPhone.optional(),
+  businessAddress: optionalText("Alamat", 200).optional(),
+  reminderTemplate: optionalText("Pesan", 1000).optional(),
+});
+
+export const passwordChange = z.object({
+  currentPassword: z.string({ error: "Sandi lama wajib diisi" }).min(1, "Sandi lama wajib diisi"),
+  newPassword: z
+    .string({ error: "Sandi baru wajib diisi" })
+    .min(8, "Sandi baru minimal 8 karakter")
+    .max(72, "Sandi baru maksimal 72 karakter"),
 });
 
 export const registerInput = z.object({

@@ -18,6 +18,13 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  // Profil usaha, tampil di kepala nota, kwitansi, dan surat jalan. Semua opsional.
+  businessName    String?
+  businessPhone   String?
+  businessAddress String?
+  // Pesan pengingat buatan sendiri. null = belum dibuat, pakai template bawaan.
+  reminderTemplate String?
+
   sessions  Session[]
   shipments Shipment[]
 }
@@ -47,13 +54,35 @@ model Shipment {
   pricePerUnit Int
   driver       String
   owner        String
+  // Nomor WhatsApp pemilik, untuk tombol kirim pengingat dan dokumen. Opsional.
+  ownerPhone   String?
+  // Batas waktu pembayaran. null = tidak ditentukan.
+  dueDate      DateTime?
   // null = belum terjadi. Timestamp menjawab "sudah?" sekaligus "kapan?".
   deliveredAt  DateTime?
-  paidAt       DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+
+  // Status lunas TIDAK disimpan. Lunas = jumlah semua pembayaran >= total.
+  // Kolom paidAt yang dulu ada dipindahkan ke tabel Payment oleh migrasi.
+  payments Payment[]
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, shipmentDate])
+}
+
+// Satu baris = satu kali uang diterima (DP, cicilan, atau pelunasan).
+model Payment {
+  id         String   @id @default(cuid())
+  shipmentId String
+  amount     Int
+  // Tanggal uang diterima, disimpan sebagai tengah malam UTC seperti shipmentDate.
+  paidOn     DateTime
+  note       String?
+  createdAt  DateTime @default(now())
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([shipmentId])
 }
