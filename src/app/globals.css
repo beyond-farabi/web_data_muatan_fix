@@ -20,7 +20,7 @@
   --note: #f7eaa6; /* kuning sticky note */
   --note-shadow: rgba(60, 50, 10, 0.16);
   --note-done: #dadcd6; /* catatan yang sudah terkirim memudar */
-  --tape: rgba(255, 255, 255, 0.5);
+  --tape: rgba(90, 110, 132, 0.42);
   --stamp: #1e7b4f; /* tinta stempel lunas */
   --danger: #b4302b;
   --focus: #2c5bd6;
@@ -34,12 +34,12 @@
   --board: #151a20;
   --ink: #e4e9ee;
   --muted: #93a0ad;
-  --line: #2f3842;
+  --line: #3d4855;
   --surface: #1c232b;
   --note: #3b3520;
   --note-shadow: rgba(0, 0, 0, 0.45);
   --note-done: #232a32;
-  --tape: rgba(255, 255, 255, 0.12);
+  --tape: rgba(255, 255, 255, 0.3);
   --stamp: #4fc28b;
   --danger: #ef7a73;
   --focus: #7aa2ff;
@@ -52,12 +52,12 @@
     --board: #151a20;
     --ink: #e4e9ee;
     --muted: #93a0ad;
-    --line: #2f3842;
+    --line: #3d4855;
     --surface: #1c232b;
     --note: #3b3520;
     --note-shadow: rgba(0, 0, 0, 0.45);
     --note-done: #232a32;
-    --tape: rgba(255, 255, 255, 0.12);
+    --tape: rgba(255, 255, 255, 0.3);
     --stamp: #4fc28b;
     --danger: #ef7a73;
     --focus: #7aa2ff;
